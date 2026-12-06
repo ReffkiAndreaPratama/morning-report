@@ -1,3 +1,4 @@
 config.json
 last-report.txt
+*.log
 Thumbs.db

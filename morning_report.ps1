@@ -16,6 +16,8 @@ $city = 'Jakarta'
 if ($cfg.city) { $city = [string]$cfg.city }
 $iotHub = ''
 if ($cfg.iotHub) { $iotHub = [string]$cfg.iotHub }
+$weatherApi = 'https://api.open-meteo.com'
+if ($cfg.weatherApiBase) { $weatherApi = ([string]$cfg.weatherApiBase).TrimEnd('/') }
 
 $lines = @()
 $now = Get-Date
@@ -45,7 +47,7 @@ try {
     } else {
         for ($attempt = 1; $attempt -le 2 -and $null -eq $lat; $attempt++) {
             try {
-                $geo = Invoke-RestMethod ('https://geocoding-api.open-meteo.com/v1/search?name=' + [uri]::EscapeDataString($city) + '&count=1&language=id&format=json') -TimeoutSec 20
+                $geo = Invoke-RestMethod (('{0}/v1/search?name={1}&count=1&language=id&format=json' -f $weatherApi, [uri]::EscapeDataString($city))) -TimeoutSec 20
                 $place = $geo.results | Select-Object -First 1
                 if ($place) { $lat = $place.latitude; $lon = $place.longitude; $placeName = $place.name }
             } catch { Start-Sleep -Seconds 1 }
@@ -56,7 +58,7 @@ try {
         $inv = [System.Globalization.CultureInfo]::InvariantCulture
         $latStr = ([double]$lat).ToString('0.######', $inv)
         $lonStr = ([double]$lon).ToString('0.######', $inv)
-        $url = 'https://api.open-meteo.com/v1/forecast?latitude={0}&longitude={1}&daily=weather_code,temperature_2m_max,temperature_2m_min,precipitation_probability_max&timezone=auto&forecast_days=1' -f $latStr, $lonStr
+        $url = ('{0}/v1/forecast?latitude={1}&longitude={2}&daily=weather_code,temperature_2m_max,temperature_2m_min,precipitation_probability_max&timezone=auto&forecast_days=1' -f $weatherApi, $latStr, $lonStr)
         $wx = Invoke-RestMethod $url -TimeoutSec 20
         $code = [int]$wx.daily.weather_code[0]
         $desc = $weatherCodes[$code]
@@ -86,8 +88,8 @@ if ($iotHub) {
         $devices = @($data.devices | ForEach-Object { '{0} {1}' -f $_.name, $_.state.ToUpper() })
         if ($devices.Count) { $lines += ('Rumah: ' + ($devices -join ' - ')) }
         $sensors = @($data.sensors | Select-Object -First 3 | ForEach-Object {
-            $key = $null
-            if ($_.values.PSObject.Properties.Count) { $key = $_.values.PSObject.Properties[0].Name }
+            # index [0] pada PSObject.Properties tidak berfungsi di PowerShell 5.1
+            $key = @($_.values.PSObject.Properties.Name) | Select-Object -First 1
             if ($key) { '{0} {1} {2}' -f $_.name, $_.values.$key, $_.unit } else { $_.name }
         })
         if ($sensors.Count) { $lines += ('Sensor: ' + ($sensors -join ' - ')) }
