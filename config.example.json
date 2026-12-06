@@ -1,0 +1,9 @@
+{
+  "city": "Jakarta",
+  "iotHub": "http://192.168.1.36:8745",
+  "telegram": {
+    "token": "ISI_TOKEN_BOTFATHER",
+    "chatId": "ISI_CHAT_ID",
+    "apiBase": "https://api.telegram.org"
+  }
+}
